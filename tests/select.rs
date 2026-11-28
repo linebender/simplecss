@@ -44,6 +44,7 @@ impl Element for XmlNode<'_, '_> {
     fn pseudo_class_matches(&self, class: PseudoClass<'_>) -> bool {
         match class {
             PseudoClass::FirstChild => self.prev_sibling_element().is_none(),
+            PseudoClass::Target => self.0.attribute("id") == Some("destination"),
             _ => false,
         }
     }
@@ -506,4 +507,15 @@ fn select_30() {
 fn to_string() {
     let selectors = Selector::parse("a > b").unwrap();
     assert_eq!(selectors.to_string(), "a > b");
+}
+
+#[test]
+fn target_pseudo_class() {
+    let selector = Selector::parse("section:target").unwrap();
+    assert_eq!(selector.to_string(), "section:target");
+    assert_eq!(selector.specificity(), [0, 1, 1]);
+    let doc =
+        roxmltree::Document::parse("<main><section id='other'/><section id='destination'/></main>")
+            .unwrap();
+    assert_eq!(match_single!(doc, "section:target"), "destination");
 }

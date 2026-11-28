@@ -53,6 +53,8 @@ pub enum PseudoClass<'a> {
     Hover,
     Active,
     Focus,
+    /// The element identified by the document's URL fragment.
+    Target,
     Lang(&'a str),
 }
 
@@ -65,6 +67,7 @@ impl fmt::Display for PseudoClass<'_> {
             PseudoClass::Hover => write!(f, "hover"),
             PseudoClass::Active => write!(f, "active"),
             PseudoClass::Focus => write!(f, "focus"),
+            PseudoClass::Target => write!(f, "target"),
             PseudoClass::Lang(lang) => write!(f, "lang({lang})"),
         }
     }
@@ -314,6 +317,7 @@ pub(crate) fn parse(text: &str) -> (Option<Selector<'_>>, usize) {
                     "hover" => PseudoClass::Hover,
                     "active" => PseudoClass::Active,
                     "focus" => PseudoClass::Focus,
+                    "target" => PseudoClass::Target,
                     _ => {
                         warn!("':{}' is not supported. Selector skipped.", ident);
                         return (None, tokenizer.stream.pos());
