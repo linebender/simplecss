@@ -507,3 +507,54 @@ fn to_string() {
     let selectors = Selector::parse("a > b").unwrap();
     assert_eq!(selectors.to_string(), "a > b");
 }
+
+#[test]
+fn descendant_chain_no_exponential_backtracking() {
+    let depth = 60;
+    let mut xml = String::from("<svg>");
+    for _ in 0..depth {
+        xml.push_str("<g>");
+    }
+    xml.push_str("<rect id='r1'/>");
+    for _ in 0..depth {
+        xml.push_str("</g>");
+    }
+    xml.push_str("</svg>");
+
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let mut sel_str = String::from("missing");
+    for _ in 0..30 {
+        sel_str.push_str(" g");
+    }
+    match_none!(doc, &sel_str);
+
+    // Verify a matching deep chain still matches.
+    let mut matching_sel = String::from("svg");
+    for _ in 0..30 {
+        matching_sel.push_str(" g");
+    }
+    matching_sel.push_str(" rect");
+    assert_eq!(match_single!(doc, &matching_sel), "r1");
+}
+
+#[test]
+fn descendant_with_adjacent_sibling_does_not_prune_incorrectly() {
+    let doc = roxmltree::Document::parse(
+        "\
+<root>
+    <a/>
+    <b>
+        <c>
+            <b>
+                <target id='t1'/>
+            </b>
+        </c>
+    </b>
+</root>
+",
+    )
+    .unwrap();
+
+    // Inner <b> has no previous sibling, but outer <b> is preceded by <a>.
+    assert_eq!(match_single!(doc, "a + b target"), "t1");
+}

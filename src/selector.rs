@@ -168,50 +168,59 @@ impl<'a> Selector<'a> {
             "the first component must not have a combinator"
         );
 
-        self.matches_impl(self.components.len() - 1, element)
+        self.matches_impl(self.components.len() - 1, element) == MatchResult::Matched
     }
 
-    fn matches_impl<E: Element>(&self, idx: usize, element: &E) -> bool {
+    fn matches_impl<E: Element>(&self, idx: usize, element: &E) -> MatchResult {
         let component = &self.components[idx];
 
         if !match_selector(&component.selector, element) {
-            return false;
+            return MatchResult::NotMatched;
         }
 
         match component.combinator {
             Combinator::Descendant => {
                 let mut parent = element.parent_element();
                 while let Some(e) = parent {
-                    if self.matches_impl(idx - 1, &e) {
-                        return true;
+                    match self.matches_impl(idx - 1, &e) {
+                        MatchResult::Matched => return MatchResult::Matched,
+                        MatchResult::NotMatchedGlobally => return MatchResult::NotMatchedGlobally,
+                        MatchResult::NotMatched => {}
                     }
 
                     parent = e.parent_element();
                 }
 
-                false
+                // None of `element`'s ancestors matched `idx - 1`, so no ancestor of
+                // `element` (which has a strict subset of ancestors) can match either.
+                MatchResult::NotMatchedGlobally
             }
             Combinator::Child => {
                 if let Some(parent) = element.parent_element() {
-                    if self.matches_impl(idx - 1, &parent) {
-                        return true;
-                    }
+                    self.matches_impl(idx - 1, &parent)
+                } else {
+                    MatchResult::NotMatchedGlobally
                 }
-
-                false
             }
             Combinator::AdjacentSibling => {
                 if let Some(prev) = element.prev_sibling_element() {
-                    if self.matches_impl(idx - 1, &prev) {
-                        return true;
-                    }
+                    self.matches_impl(idx - 1, &prev)
+                } else {
+                    MatchResult::NotMatched
                 }
-
-                false
             }
-            Combinator::None => true,
+            Combinator::None => MatchResult::Matched,
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MatchResult {
+    Matched,
+    NotMatched,
+    /// The remaining selector prefix cannot match at `element` or any of its
+    /// ancestors, allowing enclosing `Combinator::Descendant` loops to stop early.
+    NotMatchedGlobally,
 }
 
 fn match_selector<E: Element>(selector: &SimpleSelector<'_>, element: &E) -> bool {
